@@ -33,7 +33,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Never let the framework register /storage/{path} routes for this disk:
+            // images and APKs are only reachable through our authenticated endpoints.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

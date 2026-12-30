@@ -35,7 +35,8 @@ class StoreAppReleaseRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'platform' => ['sometimes', 'string', 'max:20'],
+            // Becomes a directory name on the private disk — no dots or slashes.
+            'platform' => ['sometimes', 'string', 'max:20', 'regex:/\A[a-z0-9_-]+\z/i'],
 
             'version_code' => [
                 'required',

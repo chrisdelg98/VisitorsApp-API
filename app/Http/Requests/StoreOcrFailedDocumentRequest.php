@@ -104,7 +104,7 @@ class StoreOcrFailedDocumentRequest extends FormRequest
     {
         return [
             function (Validator $validator) {
-                foreach (['front_blocks', 'back_blocks'] as $key) {
+                foreach (['front_blocks', 'back_blocks', 'extracted_fields'] as $key) {
                     $blocks = $this->input($key);
 
                     if (is_array($blocks) && strlen((string) json_encode($blocks)) > self::MAX_BLOCKS_BYTES) {

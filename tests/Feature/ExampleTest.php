@@ -2,18 +2,24 @@
 
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    /**
-     * A basic test example.
-     */
-    public function test_the_application_returns_a_successful_response(): void
+    public function test_health_endpoint_responds(): void
     {
-        $response = $this->get('/');
+        $this->getJson('/api/health')->assertOk()->assertJson(['status' => 'ok']);
+    }
 
-        $response->assertStatus(200);
+    public function test_there_is_no_public_web_page(): void
+    {
+        $this->get('/')->assertNotFound();
+    }
+
+    /** The framework's own /storage/{path} routes must stay disabled. */
+    public function test_private_disk_has_no_framework_routes(): void
+    {
+        $this->assertFalse(app('router')->has('storage.local'));
+        $this->assertFalse(app('router')->has('storage.local.upload'));
     }
 }

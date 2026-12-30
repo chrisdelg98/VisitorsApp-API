@@ -17,7 +17,7 @@ class ImageService
     public function storeForVisit(Visit $visit, string $type, UploadedFile $file): VisitImage
     {
         $hash      = hash_file('sha256', $file->getRealPath());
-        $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension());
+        $extension = $this->safeExtension($file);
         $filename  = Str::uuid()->toString().'.'.$extension;
         $directory = 'visitors/'.$visit->id;
         $path      = $file->storeAs($directory, $filename, 'local');
@@ -52,9 +52,24 @@ class ImageService
      */
     public function storeOcrSample(string $failedDocumentId, UploadedFile $file, string $side = 'front'): string
     {
-        $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension());
+        $extension = $this->safeExtension($file);
         $filename  = $side.'-'.Str::uuid()->toString().'.'.$extension;
 
         return $file->storeAs('ocr-failed/'.$failedDocumentId, $filename, 'local');
+    }
+
+    /**
+     * Extension derived from the file's actual bytes. The name sent by the
+     * client is never used: it could be anything (.html, .pht…) even when the
+     * content is a genuine image.
+     */
+    private function safeExtension(UploadedFile $file): string
+    {
+        return match ($file->getMimeType()) {
+            'image/jpeg' => 'jpg',
+            'image/png'  => 'png',
+            'image/webp' => 'webp',
+            default      => throw new \InvalidArgumentException('Unsupported image type.'),
+        };
     }
 }
