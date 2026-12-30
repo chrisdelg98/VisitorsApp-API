@@ -6,7 +6,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Admin-scoped station representation that exposes the api_key.
+ * Admin-scoped station representation. The api_key grants full tablet access,
+ * so only admin and super_admin receive it; other roles get null.
  * Only used inside /v1/admin/* routes.
  */
 class AdminStationResource extends JsonResource
@@ -18,7 +19,7 @@ class AdminStationResource extends JsonResource
             'name'          => $this->name,
             'location'      => $this->location,
             'code'          => $this->code,
-            'api_key'       => $this->getAttribute('api_key'),
+            'api_key'       => $request->user()?->canManageStations() ? $this->getAttribute('api_key') : null,
             'is_active'     => (bool) $this->is_active,
             'is_registered' => $this->registered_at !== null,
             'registered_at' => $this->registered_at?->toIso8601String(),

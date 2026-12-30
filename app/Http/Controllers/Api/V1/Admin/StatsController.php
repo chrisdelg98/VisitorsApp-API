@@ -18,10 +18,16 @@ class StatsController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        $request->validate([
+            'from' => ['nullable', 'date'],
+            'to'   => ['nullable', 'date'],
+        ]);
+
         $to   = $request->filled('to')   ? CarbonImmutable::parse($request->string('to'))   : CarbonImmutable::now();
         $from = $request->filled('from') ? CarbonImmutable::parse($request->string('from')) : $to->subDays(30);
 
         $base = Visit::query()
+            ->visibleTo($request->user())
             ->whereBetween('check_in', [$from, $to]);
 
         if ($request->filled('country_id')) {

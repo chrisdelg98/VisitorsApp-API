@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -38,6 +39,14 @@ class Visit extends Model
         'last_reentry_at' => 'datetime',
         'reentry_count' => 'integer',
     ];
+
+    /** Visits the given admin is allowed to see. */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        return $user->hasCountryScope()
+            ? $query->whereHas('station', fn ($q) => $q->visibleTo($user))
+            : $query;
+    }
 
     public function station(): BelongsTo
     {

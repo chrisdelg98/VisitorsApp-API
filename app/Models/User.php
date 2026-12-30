@@ -46,8 +46,24 @@ class User extends Authenticatable
         return $this->role === 'super_admin';
     }
 
+    /** Same rule as the portal: everyone but `viewer` can modify data. */
+    public function canWrite(): bool
+    {
+        return in_array($this->role, ['super_admin', 'admin', 'country_manager'], true);
+    }
+
+    /** Station credentials and creation are for global admins only. */
+    public function canManageStations(): bool
+    {
+        return in_array($this->role, ['super_admin', 'admin'], true);
+    }
+
+    /**
+     * True when the user may only see their own country. Any role that is not a
+     * global admin is scoped; without a country assigned they see nothing.
+     */
     public function hasCountryScope(): bool
     {
-        return in_array($this->role, ['country_manager', 'viewer']) && $this->country_id !== null;
+        return ! $this->canManageStations();
     }
 }

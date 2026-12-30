@@ -20,7 +20,13 @@ class AuthController extends Controller
     {
         $user = User::where('email', $request->string('email'))->first();
 
-        if (! $user || ! Hash::check($request->string('password'), $user->password)) {
+        // Hash even when the email is unknown, so response time does not reveal
+        // which accounts exist.
+        $passwordMatches = $user
+            ? Hash::check((string) $request->string('password'), $user->password)
+            : Hash::make((string) $request->string('password')) === '';
+
+        if (! $user || ! $passwordMatches) {
             AuditLogger::log('admin.login.failed', $request, [
                 'attempted_email' => (string) $request->string('email'),
                 'reason'          => $user ? 'wrong_password' : 'unknown_email',

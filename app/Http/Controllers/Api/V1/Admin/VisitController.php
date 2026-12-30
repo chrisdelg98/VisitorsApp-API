@@ -12,6 +12,20 @@ use Illuminate\Http\Request;
 
 class VisitController extends Controller
 {
+    private function canSee(Request $request, Visit $visit): bool
+    {
+        return Visit::visibleTo($request->user())->whereKey($visit->id)->exists();
+    }
+
+    private function forbidden(): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => 'You are not allowed to access this visit.',
+            'code'    => 'FORBIDDEN',
+        ], 403);
+    }
+
     /**
      * GET /v1/admin/visits — paginated, filterable list of all visits.
      * Query params: station_id, status, visitor_id, from, to, q (search visiting_person),
@@ -19,10 +33,15 @@ class VisitController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        $request->validate([
+            'from' => ['nullable', 'date'],
+            'to'   => ['nullable', 'date'],
+        ]);
+
         $perPage = (int) $request->integer('per_page', 25);
         $perPage = max(1, min($perPage, 100));
 
-        $query = Visit::query()->with(['visitor', 'station.country']);
+        $query = Visit::query()->visibleTo($request->user())->with(['visitor', 'station.country']);
 
         if ($request->filled('country_id')) {
             $query->whereHas('station', fn ($q) =>
@@ -72,8 +91,12 @@ class VisitController extends Controller
     /**
      * GET /v1/admin/visits/{visit} — full detail including images.
      */
-    public function show(Visit $visit): JsonResponse
+    public function show(Request $request, Visit $visit): JsonResponse
     {
+        if (! $this->canSee($request, $visit)) {
+            return $this->forbidden();
+        }
+
         return response()->json([
             'success' => true,
             'data'    => new VisitResource($visit->load(['visitor', 'station', 'images'])),
@@ -85,6 +108,10 @@ class VisitController extends Controller
      */
     public function updateStatus(UpdateVisitStatusRequest $request, Visit $visit): JsonResponse
     {
+        if (! $request->user()->canWrite() || ! $this->canSee($request, $visit)) {
+            return $this->forbidden();
+        }
+
         $newStatus = $request->string('status')->value();
         $previousStatus = $visit->status;
 

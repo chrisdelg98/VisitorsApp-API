@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Station extends Model
 {
@@ -45,6 +47,18 @@ class Station extends Model
         return hash_hmac('sha256', $pin, (string) config('app.key'));
     }
 
+    /** Stations the given admin is allowed to see. */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        if (! $user->hasCountryScope()) {
+            return $query;
+        }
+
+        return $user->country_id === null
+            ? $query->whereRaw('1 = 0')
+            : $query->where('country_id', $user->country_id);
+    }
+
     public function country(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Country::class);
@@ -63,6 +77,10 @@ class Station extends Model
     /**
      * Save current device data to log and clear device registration.
      * $by: 'device_logout' | 'admin_reset'
+     *
+     * An admin reset also replaces the api_key, cutting the old tablet off right
+     * away. A device logout keeps it until the next registration, so visits the
+     * tablet still had queued offline can finish uploading.
      */
     public function unregisterDevice(string $by): void
     {
@@ -88,6 +106,7 @@ class Station extends Model
             'device_model'      => null,
             'registered_ip'     => null,
             'registered_at'     => null,
+            ...($by === 'admin_reset' ? ['api_key' => Str::random(64)] : []),
         ]);
 
         try {

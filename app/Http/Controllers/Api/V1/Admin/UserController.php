@@ -80,7 +80,7 @@ class UserController extends Controller
 
     /**
      * PATCH /v1/admin/users/{user} — update name/email/password/role/is_active.
-     * Disabling is_active also revokes all active sessions for that user.
+     * Disabling is_active or changing the password revokes all active sessions for that user.
      */
     public function update(UpdateUserRequest $request, User $user): JsonResponse
     {
@@ -117,11 +117,15 @@ class UserController extends Controller
         $wasActive = (bool) $user->is_active;
         $user->fill($changes)->save();
 
-        // If we just deactivated the user, revoke their sessions immediately.
+        // Deactivating the user or changing the password ends their sessions. The
+        // session making this very request survives its own password change.
         $sessionsRevoked = 0;
-        if ($wasActive && ! $user->is_active) {
-            $sessionsRevoked = $user->tokens()->count();
-            $user->tokens()->delete();
+        if (($wasActive && ! $user->is_active) || isset($changes['password'])) {
+            $tokens = $user->tokens();
+            if ($current->id === $user->id) {
+                $tokens->whereKeyNot($current->currentAccessToken()?->getKey());
+            }
+            $sessionsRevoked = $tokens->delete();
         }
 
         AuditLogger::log('admin.user.updated', $request, [

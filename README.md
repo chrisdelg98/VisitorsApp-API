@@ -136,7 +136,9 @@ Full reference with request/response bodies → [`docs/API.md`](docs/API.md)
 
 **Admins** log in via `POST /admin/login` and receive a Sanctum Bearer token. Only one active session per login (previous tokens are revoked on login). Token is invalidated immediately on logout or when a `super_admin` calls `revoke-tokens`.
 
-**Roles:** `admin` (access to visits/stats/stations) · `super_admin` (everything + user management).
+**Roles:** `viewer` (read-only, own country) · `country_manager` (read/write, own country, no station creation or `api_key`) · `admin` (visits/stats/stations, all countries) · `super_admin` (everything + users and app releases).
+
+Admin tokens expire after 24 h (`SANCTUM_EXPIRATION`, in minutes) and stop working as soon as the account is deactivated. Each tablet registration issues a new `api_key`, which cuts off the previous device.
 
 ---
 

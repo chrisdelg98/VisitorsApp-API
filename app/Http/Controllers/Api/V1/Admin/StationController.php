@@ -15,12 +15,22 @@ use Illuminate\Support\Str;
 
 class StationController extends Controller
 {
-    /**
-     * GET /v1/admin/stations — list all stations (including api_key).
-     */
-    public function index(): JsonResponse
+    private function forbidden(): JsonResponse
     {
-        $stations = Station::orderBy('code')->get();
+        return response()->json([
+            'success' => false,
+            'message' => 'You are not allowed to manage stations.',
+            'code'    => 'FORBIDDEN',
+        ], 403);
+    }
+
+    /**
+     * GET /v1/admin/stations — stations the user can see. The api_key is only
+     * included for admin and super_admin (null otherwise).
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $stations = Station::visibleTo($request->user())->orderBy('code')->get();
 
         return response()->json([
             'success' => true,
@@ -33,6 +43,10 @@ class StationController extends Controller
      */
     public function store(StoreStationRequest $request): JsonResponse
     {
+        if (! $request->user()->canManageStations()) {
+            return $this->forbidden();
+        }
+
         $pin = (string) $request->string('pin');
 
         $station = Station::create([
@@ -61,8 +75,12 @@ class StationController extends Controller
     /**
      * GET /v1/admin/stations/{station}/device-logs — history of devices registered to this station.
      */
-    public function deviceLogs(Station $station): JsonResponse
+    public function deviceLogs(Request $request, Station $station): JsonResponse
     {
+        if (! Station::visibleTo($request->user())->whereKey($station->id)->exists()) {
+            return $this->forbidden();
+        }
+
         $logs = $station->deviceLogs()->get();
 
         return response()->json([
@@ -78,6 +96,11 @@ class StationController extends Controller
      */
     public function resetDevice(Request $request, Station $station): JsonResponse
     {
+        if (! $request->user()->canWrite()
+            || ! Station::visibleTo($request->user())->whereKey($station->id)->exists()) {
+            return $this->forbidden();
+        }
+
         if ($station->registered_at === null) {
             return response()->json([
                 'success' => false,
