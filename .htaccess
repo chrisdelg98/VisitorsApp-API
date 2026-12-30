@@ -1,0 +1,7 @@
+# This folder sits inside public_html, so the main domain also serves it at
+# /privateapi/. Refuse everything here. The API itself is not affected:
+# its domain points to public/, whose own .htaccess replaces these rules.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^ - [F,L]
+</IfModule>
